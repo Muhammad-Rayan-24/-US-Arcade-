@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The "Us" Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #ec4899; /* Pink */
+            --secondary: #06b6d4; /* Cyan */
+            --accent: #8b5cf6; /* Purple */
+            --bg-color: #0f172a; /* Slate 900 */
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: #f8fafc;
+            font-family: 'Outfit', sans-serif;
+            overflow-x: hidden;
+            /* Hide default cursor to use custom one */
+            cursor: none; 
+        }
+
+        /* Typography */
+        .font-pixel {
+            font-family: 'Press Start 2P', cursive;
+        }
+
+        /* Custom Cursor */
+        #custom-cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 20px;
+            height: 20px;
+            background: rgba(6, 182, 212, 0.8);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            transition: width 0.2s, height 0.2s, background-color 0.2s;
+            mix-blend-mode: screen;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.8), 0 0 30px rgba(236, 72, 153, 0.6);
+        }
+        #cursor-trail {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(236, 72, 153, 0.5);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9998;
+            transform: translate(-50%, -50%);
+            transition: all 0.1s ease-out;
+        }
+
+        /* Animated Grid Background */
+        .arcade-grid {
+            position: fixed;
+            bottom: 0;
+            left: -50%;
+            width: 200%;
+            height: 100vh;
+            background-image: 
+                linear-gradient(rgba(236, 72, 153, 0.2) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(6, 182, 212, 0.2) 1px, transparent 1px);
+            background-size: 50px 50px;
+            transform: perspective(500px) rotateX(60deg);
+            transform-origin: bottom;
+            animation: moveGrid 3s linear infinite;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        @keyframes moveGrid {
+            0% { transform: perspective(500px) rotateX(60deg) translateY(0); }
+            100% { transform: perspective(500px) rotateX(60deg) translateY(50px); }
+        }
+
+        /* 3D Tilt Card Base */
+        .tilt-card {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            transform-style: preserve-3d;
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .tilt-card-content {
+            transform: translateZ(30px); /* Pushes text outward for 3D effect */
+        }
+
+        /* Neon Text Glow */
+        .neon-text-pink {
+            text-shadow: 0 0 5px #ec4899, 0 0 15px #ec4899, 0 0 30px #ec4899;
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 5px #06b6d4, 0 0 15px #06b6d4;
+        }
+
+        /* Animations */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .floating { animation: float 4s ease-in-out infinite; }
+
+        .page-section {
+            display: none;
+            animation: fadeInScale 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .page-section.active {
+            display: block;
+        }
+
+        @keyframes fadeInScale {
+            0% { opacity: 0; transform: scale(0.95) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Ribbon Nav */
+        .nav-ribbon {
+            background: linear-gradient(90deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.9));
+            backdrop-filter: blur(12px);
+            border-bottom: 2px solid var(--accent);
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
+        }
+        
+        .nav-btn {
+            position: relative;
+            overflow: hidden;
+        }
+        .nav-btn::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: var(--primary);
+            transform: scaleX(0);
+            transform-origin: right;
+            transition: transform 0.3s ease;
+        }
+        .nav-btn:hover::after, .nav-btn.active-tab::after {
+            transform: scaleX(1);
+            transform-origin: left;
+        }
+        .nav-btn.active-tab {
+            color: var(--secondary);
+            text-shadow: 0 0 8px rgba(6, 182, 212, 0.6);
+        }
+
+        /* Make sure links/buttons show cursor interaction */
+        a, button, .interactive {
+            cursor: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+
+    <!-- Custom Cursor -->
+    <div id="custom-cursor"></div>
+    <div id="cursor-trail"></div>
+
+    <!-- Background -->
+    <div class="arcade-grid"></div>
+
+    <!-- Navigation Ribbon -->
+    <nav class="nav-ribbon sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3 interactive cursor-none" onclick="switchPage('home')">
+                <span class="text-2xl floating">🕹️</span>
+                <span class="font-pixel text-xs md:text-sm text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-cyan-500">US ARCADE</span>
+            </div>
+            
+            <!-- Mobile scrollable nav -->
+            <div class="flex-1 overflow-x-auto pb-1 md:pb-0 hide-scrollbar">
+                <div class="flex md:justify-end gap-2 md:gap-6 min-w-max">
+                    <button onclick="switchPage('home')" id="tab-home" class="nav-btn active-tab px-3 py-2 text-sm font-bold uppercase tracking-wider text-slate-300 hover:text-cyan-400 transition-colors">Hub</button>
+                    <button onclick="switchPage('mod1')" id="tab-mod1" class="nav-btn px-3 py-2 text-sm font-bold uppercase tracking-wider text-slate-300 hover:text-cyan-400 transition-colors">Velocity</button>
+                    <button onclick="switchPage('mod2')" id="tab-mod2" class="nav-btn px-3 py-2 text-sm font-bold uppercase tracking-wider text-slate-300 hover:text-cyan-400 transition-colors">Daily Us</button>
+                    <button onclick="switchPage('mod3')" id="tab-mod3" class="nav-btn px-3 py-2 text-sm font-bold uppercase tracking-wider text-slate-300 hover:text-cyan-400 transition-colors">Vault</button>
+                    <button onclick="switchPage('mod4')" id="tab-mod4" class="nav-btn px-3 py-2 text-sm font-bold uppercase tracking-wider text-slate-300 hover:text-cyan-400 transition-colors">Echoes</button>
+                    <button onclick="switchPage('mod5')" id="tab-mod5" class="nav-btn px-3 py-2 text-sm font-bold uppercase tracking-wider text-slate-300 hover:text-pink-400 transition-colors">Scrapbook</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-6xl mx-auto px-4 py-12 w-full relative z-10">
+
+        <!-- ========================================== -->
+        <!-- HOME / HUB PAGE                            -->
+        <!-- ========================================== -->
+        <div id="page-home" class="page-section active">
+            <!-- Hero -->
+            <div class="text-center mb-16 pt-8">
+                <h1 class="font-pixel text-4xl md:text-6xl lg:text-7xl mb-6 neon-text-pink text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 floating">
+                    THE US ARCADE
+                </h1>
+                <p class="text-xl text-cyan-300 font-light tracking-widest uppercase mt-4">Zero-Latency • 100% Co-op • Infinite Memories</p>
+            </div>
+
+            <!-- Zero Latency Info (3D Card) -->
+            <div class="tilt-card rounded-2xl p-8 mb-16 border-t-4 border-t-cyan-500 mx-auto max-w-4xl relative overflow-hidden group">
+                <div class="absolute -right-10 -top-10 text-9xl opacity-10 group-hover:rotate-12 transition-transform duration-500">⚡</div>
+                <div class="tilt-card-content flex flex-col md:flex-row gap-6 items-center">
+                    <div class="w-20 h-20 rounded-full bg-cyan-500/20 flex items-center justify-center border border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.5)]">
+                        <span class="text-4xl">🚀</span>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold text-white mb-2 font-pixel text-sm">Zero-Latency Hub Architecture</h2>
+                        <p class="text-slate-300 leading-relaxed text-lg">
+                            <strong class="text-cyan-400">Will having multiple games increase lag? No.</strong><br>
+                            We are building a "Modular Web App". When you load the Arcade, you only load the main menu. Click "Play", and the browser connects *only* to that specific game engine. Background modules sleep, guaranteeing high-speed games get 100% of your bandwidth.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Module Quick-Select Grid -->
+            <h3 class="font-pixel text-xl text-center mb-8 text-pink-400">CHOOSE YOUR MODULE</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                
+                <div onclick="switchPage('mod1')" class="tilt-card p-6 rounded-xl cursor-none interactive border-l-4 border-l-orange-500 hover:bg-slate-800/80 transition-colors">
+                    <div class="tilt-card-content">
+                        <div class="text-4xl mb-4">🏃💨</div>
+                        <h4 class="font-bold text-xl mb-2 text-white">Velocity</h4>
+                        <p class="text-slate-400 text-sm">Real-time co-op endless runner. Ghost racing on shared procedural seeds.</p>
+                    </div>
+                </div>
+
+                <div onclick="switchPage('mod2')" class="tilt-card p-6 rounded-xl cursor-none interactive border-l-4 border-l-blue-500 hover:bg-slate-800/80 transition-colors">
+                    <div class="tilt-card-content">
+                        <div class="text-4xl mb-4">💌🧠</div>
+                        <h4 class="font-bold text-xl mb-2 text-white">The Daily "Us"</h4>
+                        <p class="text-slate-400 text-sm">Asynchronous relationship trivia. Answers reveal only when both submit.</p>
+                    </div>
+                </div>
+
+                <div onclick="switchPage('mod3')" class="tilt-card p-6 rounded-xl cursor-none interactive border-l-4 border-l-purple-500 hover:bg-slate-800/80 transition-colors">
+                    <div class="tilt-card-content">
+                        <div class="text-4xl mb-4">🔐🧩</div>
+                        <h4 class="font-bold text-xl mb-2 text-white">Memory Vault</h4>
+                        <p class="text-slate-400 text-sm">Asymmetric escape room puzzle requiring live voice comms to solve.</p>
+                    </div>
+                </div>
+
+                <div onclick="switchPage('mod4')" class="tilt-card p-6 rounded-xl cursor-none interactive border-l-4 border-l-green-500 hover:bg-slate-800/80 transition-colors">
+                    <div class="tilt-card-content">
+                        <div class="text-4xl mb-4">📖⚔️</div>
+                        <h4 class="font-bold text-xl mb-2 text-white">Echoes RPG</h4>
+                        <p class="text-slate-400 text-sm">LLM-driven text adventure. Make choices together to shape the narrative.</p>
+                    </div>
+                </div>
+
+                <div onclick="switchPage('mod5')" class="tilt-card p-6 rounded-xl cursor-none interactive border-l-4 border-l-pink-500 hover:bg-slate-800/80 transition-colors md:col-span-2 lg:col-span-1">
+                    <div class="tilt-card-content">
+                        <div class="text-4xl mb-4">📸💖</div>
+                        <h4 class="font-bold text-xl mb-2 text-white">The Scrapbook</h4>
+                        <p class="text-slate-400 text-sm">Digital time capsule merging real-life photos with in-game milestones.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- MODULE 1: VELOCITY                         -->
+        <!-- ========================================== -->
+        <div id="page-mod1" class="page-section">
+            <div class="flex items-center gap-4 mb-8 border-b border-slate-700 pb-4">
+                <span class="text-5xl floating">🏃💨</span>
+                <div>
+                    <span class="text-orange-500 font-pixel text-xs">MODULE 01 // HIGH ACTION</span>
+                    <h2 class="text-4xl font-extrabold text-white">Velocity</h2>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="tilt-card p-8 rounded-2xl border border-slate-700/50">
+                    <div class="tilt-card-content">
+                        <h3 class="text-2xl font-bold text-cyan-400 mb-4">The "Flow" Mechanics</h3>
+                        <p class="text-slate-300 mb-4 text-lg">A high-speed, momentum-based co-op race. Play side-by-side using "ghost" data on identical procedurally generated tracks.</p>
+                        <ul class="space-y-4 mt-6">
+                            <li class="flex gap-3 bg-slate-800/50 p-4 rounded-lg border-l-2 border-cyan-500">
+                                <span>🎢</span>
+                                <div>
+                                    <strong class="text-white block">Momentum Core Loop</strong>
+                                    <span class="text-slate-400 text-sm">Surviving isn't enough. Perfect dodges and hoops increase your base speed multiplier. Clipping hazards destroys momentum.</span>
+                                </div>
+                            </li>
+                            <li class="flex gap-3 bg-slate-800/50 p-4 rounded-lg border-l-2 border-purple-500">
+                                <span>🎲</span>
+                                <div>
+                                    <strong class="text-white block">Shared Seed Gen</strong>
+                                    <span class="text-slate-400 text-sm">Tracks generate procedurally using a shared seed (e.g. Level 42). You both see the exact same obstacles natively.</span>
+                                </div>
+                            </li>
+                            <li class="flex gap-3 bg-slate-800/50 p-4 rounded-lg border-l-2 border-pink-500">
+                                <span>👻</span>
+                                <div>
+                                    <strong class="text-white block">Ghost Racing</strong>
+                                    <span class="text-slate-400 text-sm">We only send X/Y coordinates over the network. Her character appears as a translucent ghost updating 20x a second. Zero lag.</span>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="tilt-card p-8 rounded-2xl flex flex-col justify-center items-center text-center bg-gradient-to-br from-orange-900/40 to-slate-900/80">
+                    <div class="tilt-card-content w-full">
+                        <div class="w-full h-48 bg-slate-900 rounded-xl border border-orange-500/30 flex items-center justify-center relative overflow-hidden shadow-[0_0_30px_rgba(249,115,22,0.1)]">
+                            <!-- Faux Game Graphic -->
+                            <div class="absolute bottom-10 w-full h-1 bg-orange-500 shadow-[0_0_10px_#f97316]"></div>
+                            <div class="absolute bottom-10 left-1/4 w-6 h-6 bg-cyan-400 shadow-[0_0_15px_#22d3ee] animate-bounce"></div>
+                            <div class="absolute bottom-10 right-1/3 w-6 h-6 bg-pink-400/50 shadow-[0_0_15px_rgba(244,114,182,0.5)] animate-pulse"></div>
+                            <p class="absolute top-4 font-pixel text-xs text-orange-400">PLAYER 1 [SYNCED] PLAYER 2</p>
+                        </div>
+                        <button class="mt-8 px-8 py-4 bg-orange-500 hover:bg-orange-400 text-white font-bold rounded-full transition-all hover:scale-105 shadow-[0_0_20px_rgba(249,115,22,0.4)] interactive">
+                            INITIATE RACE SEQUENCE
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- MODULE 2: TRIVIA                           -->
+        <!-- ========================================== -->
+        <div id="page-mod2" class="page-section">
+            <div class="flex items-center gap-4 mb-8 border-b border-slate-700 pb-4">
+                <span class="text-5xl floating">💌🧠</span>
+                <div>
+                    <span class="text-blue-400 font-pixel text-xs">MODULE 02 // DAILY CHILL</span>
+                    <h2 class="text-4xl font-extrabold text-white">The Daily "Us"</h2>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="md:col-span-2 tilt-card p-8 rounded-2xl border border-blue-500/30">
+                    <div class="tilt-card-content">
+                        <h3 class="text-2xl font-bold text-white mb-4">Asynchronous Connection</h3>
+                        <p class="text-slate-300 text-lg mb-6">Perfect for busy days or opposing time zones. The app pushes one prompt a day. The catch? You can't see her answer until you submit yours.</p>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="bg-blue-900/20 p-4 rounded-xl border border-blue-500/20">
+                                <span class="text-2xl mb-2 block">🔥</span>
+                                <h4 class="font-bold text-blue-300">Streak System</h4>
+                                <p class="text-sm text-slate-400 mt-1">Answering together consistently builds a visible "connection streak".</p>
+                            </div>
+                            <div class="bg-purple-900/20 p-4 rounded-xl border border-purple-500/20">
+                                <span class="text-2xl mb-2 block">📅</span>
+                                <h4 class="font-bold text-purple-300">Custom Prompts</h4>
+                                <p class="text-sm text-slate-400 mt-1">Inject hidden prompts that only trigger on specific anniversaries.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tilt-card p-6 rounded-2xl bg-slate-800 flex flex-col justify-between">
+                    <div class="tilt-card-content text-center">
+                        <span class="text-xs font-pixel text-blue-400 mb-2 block">TODAY'S PROMPT</span>
+                        <div class="w-16 h-1 bg-slate-700 mx-auto mb-4 rounded"></div>
+                        <p class="text-xl font-bold text-white italic">"What is a tiny habit I do that you secretly love?"</p>
+                        <div class="w-16 h-1 bg-slate-700 mx-auto mt-4 mb-6 rounded"></div>
+                    </div>
+                    <div class="tilt-card-content space-y-3">
+                        <div class="h-10 bg-slate-900 rounded-lg flex items-center px-4 border border-slate-700 text-slate-500 text-sm">Type your answer...</div>
+                        <button class="w-full py-3 bg-blue-600 hover:bg-blue-500 rounded-lg font-bold text-white transition-colors interactive">Lock In Answer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- MODULE 3: ESCAPE ROOM                      -->
+        <!-- ========================================== -->
+        <div id="page-mod3" class="page-section">
+            <div class="flex items-center gap-4 mb-8 border-b border-slate-700 pb-4">
+                <span class="text-5xl floating">🔐🧩</span>
+                <div>
+                    <span class="text-purple-400 font-pixel text-xs">MODULE 03 // PUZZLE CO-OP</span>
+                    <h2 class="text-4xl font-extrabold text-white">Memory Vault</h2>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="tilt-card p-8 rounded-2xl border border-purple-500/30">
+                    <div class="tilt-card-content">
+                        <h3 class="text-2xl font-bold text-white mb-4">Asymmetric Information</h3>
+                        <p class="text-slate-300 text-lg mb-6">Inspired by <i>Keep Talking and Nobody Explodes</i>. You are locked in different virtual rooms. You might have the combination lock on your screen, while she has the cypher to decode it on hers. <strong>You MUST communicate via voice call to solve it.</strong></p>
+                        
+                        <div class="space-y-4">
+                            <div class="bg-slate-800/80 p-4 rounded border-l-4 border-pink-500">
+                                <h4 class="font-bold text-pink-400">Nostalgia Puzzles</h4>
+                                <p class="text-sm text-slate-300 mt-1">Passwords aren't random. "Enter the exact coffee order I get from Starbucks" or "Use the date of our first movie ticket."</p>
+                            </div>
+                            <div class="bg-slate-800/80 p-4 rounded border-l-4 border-cyan-500">
+                                <h4 class="font-bold text-cyan-400">Shared Screen Sync</h4>
+                                <p class="text-sm text-slate-300 mt-1">When a lock clicks open on your end, it triggers a synced, satisfying animation on both devices simultaneously.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Faux Terminal -->
+                <div class="tilt-card p-2 rounded-2xl bg-gradient-to-br from-purple-900 to-slate-900 relative">
+                    <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjQiPjxyZWN0IHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSIvPjwvc3ZnPg==')] opacity-30 rounded-2xl"></div>
+                    <div class="tilt-card-content h-full w-full bg-black/60 rounded-xl p-8 flex flex-col items-center justify-center border border-purple-500/50 shadow-[inset_0_0_50px_rgba(168,85,247,0.2)]">
+                        <p class="font-pixel text-purple-400 text-sm mb-8 animate-pulse text-center leading-loose">AWAITING DECRYPTION KEY FROM PARTNER TERMINAL...</p>
+                        
+                        <div class="flex gap-4 mb-8">
+                            <div class="w-16 h-20 bg-slate-900 border-2 border-purple-500 rounded flex items-center justify-center text-4xl text-purple-400 font-pixel shadow-[0_0_15px_rgba(168,85,247,0.5)]">1</div>
+                            <div class="w-16 h-20 bg-slate-900 border-2 border-purple-500 rounded flex items-center justify-center text-4xl text-purple-400 font-pixel shadow-[0_0_15px_rgba(168,85,247,0.5)]">4</div>
+                            <div class="w-16 h-20 bg-slate-900 border-2 border-slate-700 rounded flex items-center justify-center text-4xl text-slate-600 font-pixel">-</div>
+                            <div class="w-16 h-20 bg-slate-900 border-2 border-slate-700 rounded flex items-center justify-center text-4xl text-slate-600 font-pixel">-</div>
+                        </div>
+
+                        <button class="px-6 py-2 border border-purple-500 text-purple-400 font-pixel text-xs hover:bg-purple-500/20 transition-colors interactive">OVERRIDE</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- MODULE 4: ECHOES RPG                       -->
+        <!-- ========================================== -->
+        <div id="page-mod4" class="page-section">
+            <div class="flex items-center gap-4 mb-8 border-b border-slate-700 pb-4">
+                <span class="text-5xl floating">📖⚔️</span>
+                <div>
+                    <span class="text-green-400 font-pixel text-xs">MODULE 04 // STORY DRIVEN</span>
+                    <h2 class="text-4xl font-extrabold text-white">Echoes RPG</h2>
+                </div>
+            </div>
+
+            <div class="tilt-card p-8 rounded-2xl border border-green-500/30 mb-8 max-w-4xl mx-auto">
+                <div class="tilt-card-content flex flex-col md:flex-row gap-8 items-center">
+                    <div class="flex-1">
+                        <h3 class="text-2xl font-bold text-green-400 mb-4">LLM-Driven Narrative</h3>
+                        <p class="text-slate-300 text-lg mb-4">A digital "Choose Your Own Adventure" where the story never ends. Hooked up to an LLM API, ensuring no two playthroughs are ever the same.</p>
+                        <ul class="list-disc pl-5 text-slate-400 space-y-2">
+                            <li><strong class="text-white">Turn-Based Choices:</strong> If Player 1 fights and Player 2 bribes, the engine averages stats or rolls digital dice.</li>
+                            <li><strong class="text-white">Dynamic Inventory:</strong> Items pick up dynamically change how the AI writes the next scenario.</li>
+                        </ul>
+                    </div>
+                    <div class="w-full md:w-1/3 aspect-square bg-slate-900 rounded-xl border-2 border-green-500/50 flex items-center justify-center relative shadow-[0_0_30px_rgba(34,197,94,0.15)] p-6">
+                        <div class="text-green-500 font-pixel text-xs leading-relaxed text-center">
+                            > A WILD GOBLIN APPEARS.<br><br>
+                            > P1 SELECTS: [ATTACK]<br>
+                            > P2 SELECTS: [FLIRT]<br><br>
+                            > CALCULATING OUTCOME...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- MODULE 5: THE SCRAPBOOK                    -->
+        <!-- ========================================== -->
+        <div id="page-mod5" class="page-section">
+            <div class="flex flex-col items-center text-center mb-12">
+                <span class="text-6xl floating mb-4">📸💖</span>
+                <span class="text-pink-400 font-pixel text-xs mb-2">MODULE 05 // WHOLESOME & NOSTALGIC</span>
+                <h2 class="text-5xl font-extrabold text-white neon-text-pink mb-4">The Scrapbook</h2>
+                <p class="text-xl text-slate-300 max-w-2xl">A private, interactive gallery built directly into the Hub. A digital time capsule blending real-world milestones with in-game achievements.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Card 1 -->
+                <div class="tilt-card p-6 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border border-pink-500/20 group">
+                    <div class="tilt-card-content flex flex-col h-full">
+                        <div class="h-40 bg-slate-700/50 rounded-lg mb-6 flex items-center justify-center overflow-hidden border border-slate-600 relative">
+                            <span class="text-4xl group-hover:scale-125 transition-transform duration-300">📹</span>
+                            <div class="absolute top-2 right-2 w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                        </div>
+                        <h4 class="text-xl font-bold text-pink-300 mb-2">Auto-Screenshots</h4>
+                        <p class="text-slate-400 text-sm flex-grow">Playing on a video call? The game captures a quick screenshot right as you beat a high score, saving genuine reactions directly to the gallery.</p>
+                    </div>
+                </div>
+
+                <!-- Card 2 -->
+                <div class="tilt-card p-6 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border border-cyan-500/20 group translate-y-4">
+                    <div class="tilt-card-content flex flex-col h-full">
+                        <div class="h-40 bg-slate-700/50 rounded-lg mb-6 flex items-center justify-center overflow-hidden border border-slate-600">
+                            <span class="text-4xl group-hover:-translate-y-2 transition-transform duration-300">Polaroids</span>
+                        </div>
+                        <h4 class="text-xl font-bold text-cyan-300 mb-2">IRL Uploads</h4>
+                        <p class="text-slate-400 text-sm flex-grow">A dedicated feed where you can both upload real-life photos, add little captions or voice notes, and tag them with dates.</p>
+                    </div>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="tilt-card p-6 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border border-purple-500/20 group">
+                    <div class="tilt-card-content flex flex-col h-full">
+                        <div class="h-40 bg-slate-700/50 rounded-lg mb-6 flex items-center justify-center overflow-hidden border border-slate-600">
+                            <span class="text-4xl group-hover:rotate-12 transition-transform duration-300">🏆</span>
+                        </div>
+                        <h4 class="text-xl font-bold text-purple-300 mb-2">Milestone Wall</h4>
+                        <p class="text-slate-400 text-sm flex-grow">A visual board celebrating in-game achievements ("100 Runner Games") right next to your real-life relationship anniversaries.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- Custom Cursor Logic ---
+        const cursor = document.getElementById('custom-cursor');
+        const trail = document.getElementById('cursor-trail');
+        
+        let mouseX = 0, mouseY = 0;
+        let trailX = 0, trailY = 0;
+
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            
+            // Instantly move main dot
+            cursor.style.left = mouseX + 'px';
+            cursor.style.top = mouseY + 'px';
+        });
+
+        // Smooth trailing effect for the ring
+        function animateTrail() {
+            trailX += (mouseX - trailX) * 0.15;
+            trailY += (mouseY - trailY) * 0.15;
+            
+            trail.style.left = trailX + 'px';
+            trail.style.top = trailY + 'px';
+            
+            requestAnimationFrame(animateTrail);
+        }
+        animateTrail();
+
+        // Cursor interactions
+        document.querySelectorAll('.interactive, button, a').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                cursor.style.transform = 'translate(-50%, -50%) scale(1.5)';
+                cursor.style.background = 'rgba(236, 72, 153, 0.9)'; // Pink glow
+                trail.style.borderColor = 'rgba(6, 182, 212, 0.8)'; // Cyan trail
+            });
+            el.addEventListener('mouseleave', () => {
+                cursor.style.transform = 'translate(-50%, -50%) scale(1)';
+                cursor.style.background = 'rgba(6, 182, 212, 0.8)';
+                trail.style.borderColor = 'rgba(236, 72, 153, 0.5)';
+            });
+        });
+
+        // --- 3D Tilt Effect Logic ---
+        const tiltCards = document.querySelectorAll('.tilt-card');
+        
+        tiltCards.forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; // x position within the element
+                const y = e.clientY - rect.top;  // y position within the element
+                
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                // Calculate rotation (max 10 degrees)
+                const rotateX = ((y - centerY) / centerY) * -10;
+                const rotateY = ((x - centerX) / centerX) * 10;
+                
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                
+                // Optional: Add a dynamic glare effect here if desired
+            });
+            
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+            });
+        });
+
+        // --- SPA Page Navigation Logic ---
+        function switchPage(pageId) {
+            // 1. Hide all pages
+            document.querySelectorAll('.page-section').forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            // 2. Remove active state from all nav buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active-tab');
+                btn.classList.remove('text-cyan-400', 'text-pink-400');
+                btn.classList.add('text-slate-300');
+            });
+
+            // 3. Show target page
+            document.getElementById(`page-${pageId}`).classList.add('active');
+            
+            // 4. Update nav button state
+            const targetTab = document.getElementById(`tab-${pageId}`);
+            if(targetTab) {
+                targetTab.classList.add('active-tab');
+                targetTab.classList.remove('text-slate-300');
+                if(pageId === 'mod5') {
+                    targetTab.classList.add('text-pink-400');
+                } else {
+                    targetTab.classList.add('text-cyan-400');
+                }
+            }
+
+            // Scroll to top smoothly
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
